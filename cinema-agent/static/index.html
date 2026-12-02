@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinema Query</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1a1d23; --muted: #667085; --line: #e3e6eb;
+    --accent: #3b5bdb; --accent-text: #ffffff; --user: #e8edff; --err-bg: #fdecec; --err-text: #a12626;
+    --warn-bg: #fff6e0; --warn-text: #7a5200; --code-bg: #f1f3f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --panel: #1d2027; --text: #eceef2; --muted: #98a1b2; --line: #2e333d;
+      --accent: #7b93ff; --accent-text: #10131a; --user: #26304f; --err-bg: #3a1f22; --err-text: #ff9b9b;
+      --warn-bg: #3a2f14; --warn-text: #f2cf7a; --code-bg: #14161a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .app { max-width: 920px; margin: 0 auto; padding: 24px 16px 32px; min-height: 100vh; display: flex; flex-direction: column; gap: 16px; }
+  header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  .banner { padding: 10px 14px; border-radius: 10px; font-size: 0.92rem; }
+  .banner.error { background: var(--err-bg); color: var(--err-text); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .examples button {
+    font: inherit; font-size: 0.88rem; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); text-align: left;
+  }
+  .examples button:hover { border-color: var(--accent); }
+  #chat { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 100%; }
+  .msg.user { align-self: flex-end; background: var(--user); padding: 10px 14px; border-radius: 14px 14px 4px 14px; max-width: 80%; white-space: pre-wrap; }
+  .msg.bot { align-self: stretch; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .msg.bot .answer { white-space: pre-wrap; }
+  .msg.err { align-self: stretch; background: var(--err-bg); color: var(--err-text); border-radius: 14px; padding: 10px 14px; }
+  .msg.loading { color: var(--muted); }
+  .dots span { animation: blink 1.2s infinite; opacity: 0.2; }
+  .dots span:nth-child(2) { animation-delay: 0.2s; } .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 50% { opacity: 1; } }
+  .table-wrap { margin-top: 12px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+  th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; max-width: 320px; overflow-wrap: anywhere; }
+  th { position: sticky; top: 0; background: var(--code-bg); font-weight: 600; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.null { color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .meta { margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+  details { margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+  details summary { cursor: pointer; }
+  .step { margin-top: 8px; }
+  .step b { color: var(--text); }
+  pre { margin: 4px 0 0; padding: 10px; background: var(--code-bg); border-radius: 8px; overflow-x: auto; color: var(--text); font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  form { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 0; background: var(--bg); padding-top: 8px; }
+  textarea {
+    flex: 1; resize: none; font: inherit; padding: 10px 12px; border-radius: 12px; min-height: 46px; max-height: 140px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  }
+  textarea:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #send { font: inherit; font-weight: 600; padding: 0 20px; height: 46px; border: 0; border-radius: 12px; cursor: pointer; background: var(--accent); color: var(--accent-text); }
+  #send:disabled { opacity: 0.5; cursor: progress; }
+  .tools { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.82rem; }
+  .tools button { font: inherit; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Cinema Query</h1>
+    <p>Ask questions about movies and TV shows in plain English. An AI agent turns them into database queries and answers from the real data.</p>
+  </header>
+
+  <div id="banners"></div>
+
+  <section aria-label="Example questions">
+    <div class="examples" id="examples"></div>
+  </section>
+
+  <main id="chat" aria-live="polite" aria-label="Conversation"></main>
+
+  <div class="tools"><span id="status"></span><button type="button" id="reset">Start a new conversation</button></div>
+
+  <form id="form">
+    <label for="input" hidden>Your question</label>
+    <textarea id="input" rows="1" maxlength="1000" placeholder="Ask a question, e.g. Which genres are trending?" autofocus></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+const EXAMPLES = [
+  "What are the top-rated science fiction movies released in 2026?",
+  "Which genres are trending right now versus just popular overall?",
+  "Show me all TV shows from Japan with more than 1,000 votes.",
+  "Find actors who have appeared in more than one title in this dataset.",
+  "Which crew members have worked across the most genres?",
+  "Compare the average rating of movies versus TV shows by genre.",
+  "Who directed the highest-rated title in the dataset, and what else have they worked on?"
+];
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const form = document.getElementById("form");
+let history = [];       // earlier turns, sent back so follow-up questions work
+let busy = false;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;   // textContent only: data is never parsed as HTML
+  return node;
+}
+function scrollDown() { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+
+function renderTable(t) {
+  const wrap = el("div", "table-wrap");
+  const table = el("table");
+  const head = el("tr");
+  t.columns.forEach(c => head.appendChild(el("th", "", c)));
+  const thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+  const tbody = el("tbody");
+  t.rows.forEach(r => {
+    const tr = el("tr");
+    r.forEach(v => {
+      const td = el("td");
+      if (v === null) { td.className = "null"; td.textContent = "—"; }
+      else if (typeof v === "number") { td.className = "num"; td.textContent = String(v); }
+      else if (typeof v === "boolean") { td.textContent = v ? "yes" : "no"; }
+      else { td.textContent = String(v); }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody); wrap.appendChild(table);
+  return wrap;
+}
+
+function renderSteps(steps) {
+  const d = el("details");
+  d.appendChild(el("summary", "", `How this was answered (${steps.length} database step${steps.length === 1 ? "" : "s"})`));
+  steps.forEach((s, i) => {
+    const box = el("div", "step");
+    const title = el("div"); title.appendChild(el("b", "", `${i + 1}. ${s.tool}`));
+    title.appendChild(document.createTextNode(` — ${s.summary}`));
+    box.appendChild(title);
+    if (s.tool === "execute_sql" && s.input && s.input.query) box.appendChild(el("pre", "", s.input.query));
+    else if (s.tool === "search_metadata" && s.input) box.appendChild(el("pre", "", JSON.stringify(s.input)));
+    d.appendChild(box);
+  });
+  return d;
+}
+
+function addBot(data) {
+  const box = el("div", "msg bot");
+  box.appendChild(el("div", "answer", data.answer));
+  if (data.table) {
+    box.appendChild(renderTable(data.table));
+    const n = data.table.row_count;
+    box.appendChild(el("div", "meta", `${n} row${n === 1 ? "" : "s"}` + (data.table.truncated ? " (limited to the first 100)" : "")));
+  }
+  if (data.steps && data.steps.length) box.appendChild(renderSteps(data.steps));
+  chat.appendChild(box);
+}
+
+function setBusy(on) {
+  busy = on; send.disabled = on; input.disabled = on;
+  if (!on) input.focus();
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || busy) return;
+  chat.appendChild(el("div", "msg user", question));
+  const loading = el("div", "msg bot loading");
+  loading.innerHTML = 'Querying the database<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+  chat.appendChild(loading);
+  scrollDown(); setBusy(true); input.value = ""; autosize();
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: question, history })
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { /* non-JSON error page */ }
+    loading.remove();
+    if (!res.ok || data.error) {
+      chat.appendChild(el("div", "msg err", data.error || `The server returned an error (${res.status}).`));
+    } else {
+      addBot(data);
+      history.push({ role: "user", content: question }, { role: "assistant", content: data.answer });
+      history = history.slice(-12);
+    }
+  } catch (e) {
+    loading.remove();
+    chat.appendChild(el("div", "msg err", "Could not reach the server. Is it still running in your terminal?"));
+  }
+  setBusy(false); scrollDown();
+}
+
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+document.getElementById("reset").addEventListener("click", () => { history = []; chat.innerHTML = ""; input.focus(); });
+
+const ex = document.getElementById("examples");
+EXAMPLES.forEach(q => {
+  const b = el("button", "", q); b.type = "button";
+  b.addEventListener("click", () => ask(q));
+  ex.appendChild(b);
+});
+
+fetch("/api/health").then(r => r.json()).then(h => {
+  const banners = document.getElementById("banners");
+  if (!h.database) banners.appendChild(el("div", "banner error", "Database problem: " + (h.database_error || "cannot connect to PostgreSQL.")));
+  if (!h.claude_key) banners.appendChild(el("div", "banner warn", "ANTHROPIC_API_KEY is not set. Add it to your .env file and restart the server."));
+  document.getElementById("status").textContent = h.database ? "Connected to PostgreSQL · model: " + h.model : "";
+}).catch(() => {});
+</script>
+</body>
+</html>
